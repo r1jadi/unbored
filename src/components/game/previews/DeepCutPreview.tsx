@@ -106,11 +106,13 @@ export function DeepCutPreview({ playing }: { playing: boolean }) {
             <div key={band} className="h-1/6" style={{ background }} />
           ))}
           <div
-            className="absolute left-1/2 -translate-x-1/2 -translate-y-1/2 text-[min(9cqw,9cqh,2.25rem)] leading-none transition-[top] duration-[900ms] ease-out"
-            style={{ top: `${share * 100}%` }}
+            className="absolute inset-0 transition-transform duration-[900ms] ease-out"
+            style={{ transform: `translateY(${share * 100}%)` }}
             aria-hidden
           >
-            🤿
+            <div className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2 text-[min(9cqw,9cqh,2.25rem)] leading-none">
+              🤿
+            </div>
           </div>
         </div>
       </div>

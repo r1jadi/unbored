@@ -415,10 +415,10 @@ function Table({
       >
         <div
           className={cn(
-            "h-full rounded-full transition-[width] duration-100 ease-linear",
+            "h-full rounded-full w-full origin-left transition-transform duration-100 ease-linear",
             low ? "bg-destructive" : "bg-primary",
           )}
-          style={{ width: `${fill}%` }}
+          style={{ transform: `scaleX(${fill / 100})` }}
         />
       </div>
 

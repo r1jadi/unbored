@@ -207,10 +207,10 @@ function Board({
           <div className="h-2 w-full max-w-xs overflow-hidden rounded-full bg-surface-2">
             <div
               className={cn(
-                "h-full rounded-full bg-primary transition-[width] motion-reduce:transition-none",
+                "h-full rounded-full bg-primary w-full origin-left transition-transform motion-reduce:transition-none",
                 run.total > TARGET && "bg-destructive",
               )}
-              style={{ width: `${pct}%` }}
+              style={{ transform: `scaleX(${pct / 100})` }}
             />
           </div>
           <p className="text-sm text-muted-foreground">

@@ -58,10 +58,12 @@ export function DeadReckoningPreview({ playing }: { playing: boolean }) {
       <div className="flex w-full flex-col items-center gap-[2.5cqw] p-[5cqw]">
         <div className="relative h-[24cqh] w-full overflow-hidden rounded-[min(3cqw,3cqh,0.75rem)] bg-gradient-to-b from-sky-400/30 to-emerald-400/20">
           <div
-            className="absolute left-1/2 -translate-x-1/2 transition-[bottom] duration-700"
-            style={{ bottom: climbed ? "62%" : `${12 + beat.seconds}%` }}
+            className="absolute inset-0 transition-transform duration-700"
+            style={{ transform: `translateY(-${climbed ? 62 : 12 + beat.seconds}%)` }}
           >
-            <Plane className="size-[min(9cqw,9cqh,2.25rem)] rotate-45 fill-current" />
+            <div className="absolute bottom-0 left-1/2 -translate-x-1/2">
+              <Plane className="size-[min(9cqw,9cqh,2.25rem)] rotate-45 fill-current" />
+            </div>
           </div>
         </div>
         <p className="text-center text-[min(4.5cqw,4.5cqh,1.1rem)] text-muted-foreground">

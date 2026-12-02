@@ -562,8 +562,8 @@ function Board({
           aria-valuenow={Math.min(shown.progress, goal)}
         >
           <div
-            className="h-full rounded-full bg-success transition-[width] duration-300 motion-reduce:transition-none"
-            style={{ width: `${Math.min(100, (shown.progress / goal) * 100)}%` }}
+            className="h-full rounded-full bg-success w-full origin-left transition-transform duration-300 motion-reduce:transition-none"
+            style={{ transform: `scaleX(${Math.min(100, (shown.progress / goal) * 100) / 100})` }}
           />
         </div>
       </div>

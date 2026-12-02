@@ -152,20 +152,21 @@ export function TeeTimePreview({ playing }: { playing: boolean }) {
             )}
           </svg>
           <div
-            className="absolute size-[min(4cqw,4cqh,1rem)] -translate-x-1/2 -translate-y-1/2 rounded-full border border-foreground/60 bg-white shadow transition-[left,top] duration-700 ease-out"
+            className="pointer-events-none absolute inset-0 transition-transform duration-700 ease-out"
             style={{
-              left: `${(sx(beat.ball.x) / W) * 100}%`,
-              top: `${(sy(beat.ball.y) / HT) * 100}%`,
+              transform: `translate(${(sx(beat.ball.x) / W) * 100}%, ${(sy(beat.ball.y) / HT) * 100}%)`,
             }}
-          />
+          >
+            <div className="absolute top-0 left-0 size-[min(4cqw,4cqh,1rem)] -translate-x-1/2 -translate-y-1/2 rounded-full border border-foreground/60 bg-white shadow" />
+          </div>
         </div>
         <div className="flex h-[70%] w-[min(4cqw,4cqh,1rem)] flex-col-reverse overflow-hidden rounded-full bg-surface-2">
           <div
             className={cn(
-              "w-full rounded-full bg-primary transition-[height] ease-linear",
+              "h-full w-full origin-bottom rounded-full bg-primary transition-transform ease-linear",
               beat.meter === null ? "duration-0" : "duration-[400ms]",
             )}
-            style={{ height: `${beat.meter ?? 0}%` }}
+            style={{ transform: `scaleY(${(beat.meter ?? 0) / 100})` }}
           />
         </div>
       </div>

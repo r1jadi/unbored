@@ -395,10 +395,10 @@ function Board({
         >
           <div
             className={cn(
-              "h-full rounded-full transition-[width] duration-200 motion-reduce:transition-none",
+              "h-full rounded-full w-full origin-left transition-transform duration-200 motion-reduce:transition-none",
               remaining < 10_000 ? "bg-destructive" : "bg-primary",
             )}
-            style={{ width: `${Math.min(100, (remaining / earned) * 100)}%` }}
+            style={{ transform: `scaleX(${Math.min(100, (remaining / earned) * 100) / 100})` }}
           />
         </div>
         <span className={cn("tabular", remaining < 10_000 && "text-destructive")}>

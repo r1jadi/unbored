@@ -409,9 +409,11 @@ function Conveyor({
             return (
               <div
                 key={row}
-                className="absolute inset-x-0 grid grid-cols-3 gap-1 px-1 py-0.5 transition-[top] duration-300 ease-linear motion-reduce:transition-none"
+                // Moved with a transform (a share of its own height, so one row per
+                // 100%): the GPU slides it, with no layout on every frame.
+                className="absolute inset-x-0 top-0 grid grid-cols-3 gap-1 px-1 py-0.5 transition-transform duration-300 ease-linear motion-reduce:transition-none"
                 style={{
-                  top: `${((VISIBLE_ROWS - 1 - offset) * 100) / VISIBLE_ROWS}%`,
+                  transform: `translateY(${(VISIBLE_ROWS - 1 - offset) * 100}%)`,
                   height: `${100 / VISIBLE_ROWS}%`,
                 }}
               >

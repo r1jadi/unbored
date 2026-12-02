@@ -63,7 +63,7 @@ export function ChainPreview({ playing }: { playing: boolean }) {
           <div
             key={pad}
             className={cn(
-              "flex items-center justify-center rounded-2xl transition-all duration-100",
+              "flex items-center justify-center rounded-2xl transition-[opacity,transform,filter] duration-100",
               colour,
               beat.lit === pad
                 ? cn("opacity-100 brightness-125", beat.tapping ? "scale-95" : "scale-[1.03]")

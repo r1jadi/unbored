@@ -71,8 +71,8 @@ export function SevenSecondPreview({ playing }: { playing: boolean }) {
       </div>
       <div className="h-[min(2cqw,2cqh,0.5rem)] overflow-hidden rounded-full bg-surface-2">
         <div
-          className="h-full rounded-full bg-primary transition-[width] duration-100 ease-linear"
-          style={{ width: `${fill}%` }}
+          className="h-full rounded-full bg-primary w-full origin-left transition-transform duration-100 ease-linear"
+          style={{ transform: `scaleX(${fill / 100})` }}
         />
       </div>
       <p className="py-[6%] text-center text-[min(15cqw,15cqh,3.75rem)] font-semibold leading-none tracking-tight tabular">

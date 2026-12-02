@@ -206,16 +206,18 @@ function Sky({ altitude, landed = false }: { altitude: number; landed?: boolean 
       <span className="absolute top-14 left-[55%] h-2.5 w-8 rounded-full bg-white/30" aria-hidden />
       <div className="absolute inset-x-0 bottom-0 h-2 bg-emerald-600/30" aria-hidden />
       <div
-        className="absolute left-1/2 -translate-x-1/2 transition-[bottom] duration-700 ease-out"
-        style={{ bottom: `calc(${height * 100}% * 0.78 + 0.5rem)` }}
+        className="absolute inset-0 transition-transform duration-700 ease-out"
+        style={{ transform: `translateY(calc(-${height * 78}% - 0.5rem))` }}
         aria-hidden
       >
-        <Plane
-          className={cn(
-            "size-8 rotate-45 fill-current text-foreground drop-shadow",
-            landed && "rotate-[60deg]",
-          )}
-        />
+        <div className="absolute bottom-0 left-1/2 -translate-x-1/2">
+          <Plane
+            className={cn(
+              "size-8 rotate-45 fill-current text-foreground drop-shadow",
+              landed && "rotate-[60deg]",
+            )}
+          />
+        </div>
       </div>
     </div>
   );

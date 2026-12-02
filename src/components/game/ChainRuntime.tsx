@@ -315,7 +315,7 @@ function Board({
               onClick={() => onTap(index)}
               aria-label={padLabel(index, taken, round, showing, verifying, run.outcome)}
               className={cn(
-                "press flex min-h-28 items-center justify-center rounded-2xl border transition-all duration-150",
+                "press flex min-h-28 items-center justify-center rounded-2xl border transition-[opacity,transform,filter,border-color] duration-150",
                 "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 "active:scale-[0.97]",
                 color,

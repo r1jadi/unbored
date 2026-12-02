@@ -61,8 +61,8 @@ export function TonUpPreview({ playing }: { playing: boolean }) {
         </p>
         <div className="h-[min(2.5cqw,2.5cqh,0.6rem)] w-[80%] overflow-hidden rounded-full bg-surface-2">
           <div
-            className="h-full rounded-full bg-primary transition-[width] duration-500 ease-out"
-            style={{ width: `${(beat.total / TARGET) * 100}%` }}
+            className="h-full rounded-full bg-primary w-full origin-left transition-transform duration-500 ease-out"
+            style={{ transform: `scaleX(${((beat.total / TARGET) * 100) / 100})` }}
           />
         </div>
         <div className="grid w-full grid-cols-3 gap-[2.5cqw]">

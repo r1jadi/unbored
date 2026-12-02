@@ -62,9 +62,9 @@ export function DontTouchPreview({ playing }: { playing: boolean }) {
           return (
             <div
               key={row}
-              className="absolute inset-x-0 grid grid-cols-3 gap-1 px-1 py-0.5 transition-[top] duration-150 ease-linear"
+              className="absolute inset-x-0 top-0 grid grid-cols-3 gap-1 px-1 py-0.5 transition-transform duration-150 ease-linear"
               style={{
-                top: `${((VISIBLE_ROWS - 1 - offset) * 100) / VISIBLE_ROWS}%`,
+                transform: `translateY(${(VISIBLE_ROWS - 1 - offset) * 100}%)`,
                 height: `${100 / VISIBLE_ROWS}%`,
               }}
             >
