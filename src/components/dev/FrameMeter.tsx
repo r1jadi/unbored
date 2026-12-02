@@ -8,9 +8,9 @@ const KEY = "unbored:fps";
  * A frame meter for checking smoothness on a real device.
  *
  * Off unless asked for: open any page with `?fps=1` (it stays on for the tab;
- * `?fps=0` turns it off). It shows the frames drawn in the last second, the
- * slowest frame, and how many frames took over 25 ms — a visible stutter on any
- * screen. Nothing is sent anywhere; it is a readout to screenshot.
+ * `?fps=0` turns it off). Each second it shows the frames drawn, how many screen
+ * refreshes were missed (the picture stood still: a visible stutter), and the
+ * longest gap. Nothing is sent anywhere; it is a readout to screenshot.
  */
 export function FrameMeter() {
   const [on, setOn] = useState(false);
@@ -32,24 +32,29 @@ export function FrameMeter() {
     let frame = 0;
     let last = performance.now();
     let windowStart = last;
-    let count = 0;
-    let worst = 0;
-    let slow = 0;
+    let gaps: number[] = [];
     const tick = (now: number) => {
-      const gap = now - last;
+      gaps.push(now - last);
       last = now;
-      count += 1;
-      worst = Math.max(worst, gap);
-      if (gap > 25) slow += 1;
       if (now - windowStart >= 1000) {
+        // Dropped refreshes: how many the elapsed time held, at the screen's rate,
+        // minus the frames drawn. A late callback followed by an early one still
+        // makes every refresh and costs nothing here; a frame that misses one does.
+        // The rate is the standard one (120, 90 or 60 Hz) nearest the average gap.
+        const elapsed = now - windowStart;
+        const average = elapsed / gaps.length;
+        const interval = [1000 / 120, 1000 / 90, 1000 / 60].reduce((best, candidate) =>
+          Math.abs(candidate - average) < Math.abs(best - average) ? candidate : best,
+        );
+        const dropped = Math.max(0, Math.round(elapsed / interval) - gaps.length);
+        const sorted = [...gaps].sort((x, y) => x - y);
+        const worst = Math.round(sorted[sorted.length - 1] ?? 0);
         if (label.current) {
-          label.current.textContent = `${count} fps · worst ${Math.round(worst)} ms · ${slow} slow`;
-          label.current.dataset["state"] = slow > 2 ? "bad" : slow > 0 ? "meh" : "good";
+          label.current.textContent = `${gaps.length} fps · ${dropped} dropped · worst ${worst} ms`;
+          label.current.dataset["state"] = dropped > 2 ? "bad" : dropped > 0 ? "meh" : "good";
         }
         windowStart = now;
-        count = 0;
-        worst = 0;
-        slow = 0;
+        gaps = [];
       }
       frame = requestAnimationFrame(tick);
     };
