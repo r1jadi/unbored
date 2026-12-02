@@ -2033,12 +2033,16 @@ a.ranks-rung:hover {
   background-attachment: fixed;
 }
 
-/* Light snowfall: two layers of flakes at different sizes and speeds. Over the
-   page, under the tab bar, dialogs and toasts. */
+/* Light snowfall: flakes of two sizes, over the page, under the tab bar, dialogs
+   and toasts. The layer is one tall tile-aligned sheet that slides down with a
+   transform, so the GPU moves it: animating background-position instead would
+   repaint the whole screen on every frame, under every game. It is 520px taller
+   than the screen and slides exactly 520px (both tile sizes divide it), so the
+   loop is seamless. */
 .theme-new-year body::after {
   content: "";
   position: fixed;
-  inset: 0;
+  inset: -520px 0 0;
   z-index: 30;
   pointer-events: none;
   background-image:
@@ -2052,30 +2056,19 @@ a.ranks-rung:hover {
     260px 260px,
     260px 260px,
     260px 260px,
-    400px 400px,
-    400px 400px,
-    400px 400px;
-  animation: ny-snow 28s linear infinite;
+    520px 520px,
+    520px 520px,
+    520px 520px;
+  will-change: transform;
+  animation: ny-snow 56s linear infinite;
 }
 
 @keyframes ny-snow {
   from {
-    background-position:
-      0 0,
-      0 0,
-      0 0,
-      0 0,
-      0 0,
-      0 0;
+    transform: translate3d(0, 0, 0);
   }
   to {
-    background-position:
-      30px 260px,
-      30px 260px,
-      30px 260px,
-      -40px 400px,
-      -40px 400px,
-      -40px 400px;
+    transform: translate3d(0, 520px, 0);
   }
 }
 

@@ -1,5 +1,6 @@
 import { Eye, Loader2, RotateCcw, ShieldCheck, Trophy, TriangleAlert, Wind } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 
 import { ErrorState } from "@/components/common";
 import { BestScore } from "@/components/game/BestScore";
@@ -12,8 +13,10 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import {
   UPDRAFT_COLUMN_WIDTH,
+  UPDRAFT_FLAP,
   UPDRAFT_GLIDER_RADIUS,
   UPDRAFT_GLIDER_X,
+  UPDRAFT_GRAVITY,
   UPDRAFT_GROUND,
   UPDRAFT_HEIGHT,
   UPDRAFT_MAX_FALL,
@@ -21,6 +24,7 @@ import {
   UPDRAFT_TICK_MS,
   UPDRAFT_WIDTH,
   columnAt,
+  speedFor,
   type UpdraftRun,
 } from "@/lib/games/updraft";
 import { GAME_RULES } from "@/lib/games/rules";
@@ -52,6 +56,33 @@ const GROUND_STRIPE = 6_000;
 /** A world length as a share of the field's width or height, for CSS. */
 const across = (units: number) => `${(units / UPDRAFT_WIDTH) * 100}%`;
 const down = (units: number) => `${(units / UPDRAFT_HEIGHT) * 100}%`;
+
+/**
+ * Where the moving layers stand, `alpha` of a tick past the run's last step.
+ *
+ * The rules step at 60 ticks a second; screens refresh at 60, 90 or 120. Drawing
+ * only whole ticks makes the world move in uneven jumps (no step on one frame, two
+ * on the next), so the view runs a fraction of the coming tick ahead: the same
+ * speed and the same fall the next step will apply. It is drawing only — the run,
+ * the score and what the server replays are the whole ticks.
+ */
+function layerTransforms(run: UpdraftRun, alpha: number) {
+  const moving = run.outcome === "playing" && run.actions.length > 0;
+  const a = moving ? alpha : 0;
+  const distance = run.distance + a * speedFor(run.passed);
+  const nextVy = run.flapping ? UPDRAFT_FLAP : Math.min(run.vy + UPDRAFT_GRAVITY, UPDRAFT_MAX_FALL);
+  const y = Math.min(
+    Math.max(run.y + a * nextVy, UPDRAFT_GLIDER_RADIUS),
+    UPDRAFT_GROUND - UPDRAFT_GLIDER_RADIUS,
+  );
+  return {
+    // Shares of each layer's own size: the field's width, its height, and the
+    // ground strip, which is one stripe wider than the field.
+    columns: `translate3d(${-(distance / UPDRAFT_WIDTH) * 100}%,0,0)`,
+    glider: `translate3d(0,${(y / UPDRAFT_HEIGHT) * 100}%,0)`,
+    ground: `translate3d(${-((distance % GROUND_STRIPE) / (UPDRAFT_WIDTH + GROUND_STRIPE)) * 100}%,0,0)`,
+  };
+}
 
 /**
  * Flutter (slug `updraft`), playing for real.
@@ -194,6 +225,21 @@ function Field({
   }, []);
 
   const fieldRef = useRef<HTMLDivElement>(null);
+  // The moving layers are placed here, every frame, with transforms only: no
+  // layout and no repaint, and no React render between the rules' ticks.
+  const columnsRef = useRef<HTMLDivElement>(null);
+  const gliderRef = useRef<HTMLDivElement>(null);
+  const groundRef = useRef<HTMLDivElement>(null);
+  const runRef = useRef(run);
+  runRef.current = run;
+  const place = useCallback((alpha: number) => {
+    const at = layerTransforms(runRef.current, alpha);
+    if (columnsRef.current) columnsRef.current.style.transform = at.columns;
+    if (gliderRef.current) gliderRef.current.style.transform = at.glider;
+    if (groundRef.current) groundRef.current.style.transform = at.ground;
+  }, []);
+  // After every render: the whole-tick position (the loop adds the fraction).
+  useLayoutEffect(() => place(0));
   useEffect(() => {
     if (started) fieldRef.current?.focus({ preventScroll: true });
   }, [started]);
@@ -215,12 +261,14 @@ function Field({
       const ticks = Math.floor(owed / UPDRAFT_TICK_MS);
       if (ticks > 0) {
         owed -= ticks * UPDRAFT_TICK_MS;
-        onAdvance(ticks);
+        // Rendered now, in this frame, so the layers below place from the new run.
+        flushSync(() => onAdvance(ticks));
       }
+      place(owed / UPDRAFT_TICK_MS);
       frame = requestAnimationFrame(tick);
     });
     return () => cancelAnimationFrame(frame);
-  }, [started, accepting, airborne, onAdvance]);
+  }, [started, accepting, airborne, onAdvance, place]);
 
   const flap = useCallback(() => {
     if (accepting) onFlap();
@@ -285,13 +333,13 @@ function Field({
   const columns = Array.from({ length: onScreen }, (_, i) => columnAt(run.seed, first + i)).filter(
     (column) => {
       const left = column.x - run.distance;
-      return left < UPDRAFT_WIDTH && left + UPDRAFT_COLUMN_WIDTH > 0;
+      // A tick's travel of margin on the right: the view is drawn up to a tick ahead.
+      return left < UPDRAFT_WIDTH + speedFor(run.passed) && left + UPDRAFT_COLUMN_WIDTH > 0;
     },
   );
+  const at = layerTransforms(run, 0);
   const tilt = airborne ? Math.max(-25, Math.min(70, (run.vy / UPDRAFT_MAX_FALL) * 70)) : 0;
   const diameter = UPDRAFT_GLIDER_RADIUS * 2;
-  // The ground's stripes move with the field, wrapping every stripe.
-  const groundShift = -(run.distance % GROUND_STRIPE);
   const stripe = (GROUND_STRIPE / (UPDRAFT_WIDTH + GROUND_STRIPE)) * 100;
 
   return (
@@ -342,24 +390,37 @@ function Field({
             accepting && "cursor-pointer",
           )}
         >
-          {/* The columns: a block above the gap and one below it, down to the ground. */}
-          {columns.map((column) => {
-            const left = across(column.x - run.distance);
-            const width = across(UPDRAFT_COLUMN_WIDTH);
-            const bottom = column.top + column.gap;
-            return (
-              <div key={column.x} aria-hidden="true">
-                <div
-                  className="absolute top-0 rounded-b-xl border-x-2 border-b-4 border-background/25 bg-game-2"
-                  style={{ left, width, height: down(column.top) }}
-                />
-                <div
-                  className="absolute rounded-t-xl border-x-2 border-t-4 border-background/25 bg-game-2"
-                  style={{ left, width, top: down(bottom), height: down(UPDRAFT_GROUND - bottom) }}
-                />
-              </div>
-            );
-          })}
+          {/* The columns: a block above the gap and one below it, down to the ground.
+              Each sits at its place in the world; the layer slides past. */}
+          <div
+            ref={columnsRef}
+            aria-hidden="true"
+            className="absolute inset-0 will-change-transform"
+            style={{ transform: at.columns }}
+          >
+            {columns.map((column) => {
+              const left = across(column.x);
+              const width = across(UPDRAFT_COLUMN_WIDTH);
+              const bottom = column.top + column.gap;
+              return (
+                <div key={column.x} aria-hidden="true">
+                  <div
+                    className="absolute top-0 rounded-b-xl border-x-2 border-b-4 border-background/25 bg-game-2"
+                    style={{ left, width, height: down(column.top) }}
+                  />
+                  <div
+                    className="absolute rounded-t-xl border-x-2 border-t-4 border-background/25 bg-game-2"
+                    style={{
+                      left,
+                      width,
+                      top: down(bottom),
+                      height: down(UPDRAFT_GROUND - bottom),
+                    }}
+                  />
+                </div>
+              );
+            })}
+          </div>
 
           {/* The ground. */}
           <div
@@ -368,9 +429,10 @@ function Field({
             style={{ height: down(UPDRAFT_HEIGHT - UPDRAFT_GROUND) }}
           >
             <div
-              className="absolute inset-y-0"
+              ref={groundRef}
+              className="absolute inset-y-0 left-0 will-change-transform"
               style={{
-                left: across(groundShift),
+                transform: at.ground,
                 width: `calc(100% + ${across(GROUND_STRIPE)})`,
                 // Stops are shares of this strip, which is one stripe wider than the field.
                 backgroundImage: `repeating-linear-gradient(90deg, color-mix(in oklab, var(--foreground) 7%, transparent) 0 ${stripe / 2}%, transparent ${stripe / 2}% ${stripe}%)`,
@@ -378,30 +440,36 @@ function Field({
             />
           </div>
 
-          {/* The glider. */}
+          {/* The glider: drawn at the top of a layer that moves down to its height. */}
           <div
+            ref={gliderRef}
             aria-hidden="true"
-            className={cn("absolute", !airborne && accepting && "updraft-hover")}
-            style={{
-              left: across(UPDRAFT_GLIDER_X - UPDRAFT_GLIDER_RADIUS),
-              top: down(run.y - UPDRAFT_GLIDER_RADIUS),
-              width: across(diameter),
-              aspectRatio: "1",
-            }}
+            className="pointer-events-none absolute inset-0 will-change-transform"
+            style={{ transform: at.glider }}
           >
             <div
-              className="relative size-full rounded-full bg-primary shadow-md ring-2 ring-background/40"
-              style={{ transform: `rotate(${tilt}deg)` }}
+              className={cn("absolute", !airborne && accepting && "updraft-hover")}
+              style={{
+                left: across(UPDRAFT_GLIDER_X - UPDRAFT_GLIDER_RADIUS),
+                top: down(-UPDRAFT_GLIDER_RADIUS),
+                width: across(diameter),
+                aspectRatio: "1",
+              }}
             >
-              <span className="absolute top-[22%] right-[14%] size-[30%] rounded-full bg-background">
-                <span className="absolute top-[25%] right-[15%] size-1/2 rounded-full bg-foreground" />
-              </span>
-              <span
-                className={cn(
-                  "absolute top-[48%] left-[-8%] h-[30%] w-[55%] rounded-full bg-primary-foreground/25 transition-transform duration-100",
-                  run.vy < -900 ? "-rotate-30" : "rotate-12",
-                )}
-              />
+              <div
+                className="relative size-full rounded-full bg-primary shadow-md ring-2 ring-background/40"
+                style={{ transform: `rotate(${tilt}deg)` }}
+              >
+                <span className="absolute top-[22%] right-[14%] size-[30%] rounded-full bg-background">
+                  <span className="absolute top-[25%] right-[15%] size-1/2 rounded-full bg-foreground" />
+                </span>
+                <span
+                  className={cn(
+                    "absolute top-[48%] left-[-8%] h-[30%] w-[55%] rounded-full bg-primary-foreground/25 transition-transform duration-100",
+                    run.vy < -900 ? "-rotate-30" : "rotate-12",
+                  )}
+                />
+              </div>
             </div>
           </div>
 

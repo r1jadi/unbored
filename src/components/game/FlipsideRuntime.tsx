@@ -7,7 +7,8 @@ import {
   Trophy,
   TriangleAlert,
 } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 
 import { ErrorState } from "@/components/common";
 import { BestScore } from "@/components/game/BestScore";
@@ -25,6 +26,7 @@ import {
   FLIPSIDE_WIDTH,
   hazardAt,
   type FlipsideRun,
+  speedFor,
 } from "@/lib/games/flipside";
 import { points } from "@/lib/format";
 import { offlineResultNote } from "@/lib/games/offline";
@@ -188,6 +190,20 @@ function Field({
   }, []);
 
   const fieldRef = useRef<HTMLDivElement>(null);
+  // The tunnel scrolls here every frame, a fraction of the coming tick ahead of the
+  // run's last whole tick: the rules step at 60 a second, screens refresh at up to
+  // 120, and drawing whole ticks only made the tunnel move in uneven jumps. Drawing
+  // only — the run and what the server replays are the whole ticks.
+  const hazardsRef = useRef<SVGGElement>(null);
+  const runRef = useRef(run);
+  runRef.current = run;
+  const scroll = useCallback((alpha: number) => {
+    const current = runRef.current;
+    const a = current.outcome === "playing" && current.actions.length > 0 ? alpha : 0;
+    const distance = current.distance + a * speedFor(current.passed, current.rulesVersion);
+    hazardsRef.current?.setAttribute("transform", `translate(${-distance} 0)`);
+  }, []);
+  useLayoutEffect(() => scroll(0));
   useEffect(() => {
     if (started) fieldRef.current?.focus({ preventScroll: true });
   }, [started]);
@@ -208,12 +224,14 @@ function Field({
       const ticks = Math.floor(owed / FLIPSIDE_TICK_MS);
       if (ticks > 0) {
         owed -= ticks * FLIPSIDE_TICK_MS;
-        onAdvance(ticks);
+        // Rendered now, in this frame, so the scroll below starts from the new run.
+        flushSync(() => onAdvance(ticks));
       }
+      scroll(owed / FLIPSIDE_TICK_MS);
       frame = requestAnimationFrame(tick);
     });
     return () => cancelAnimationFrame(frame);
-  }, [started, accepting, moving, onAdvance]);
+  }, [started, accepting, moving, onAdvance, scroll]);
 
   const flip = useCallback(() => {
     if (accepting) onTap();
@@ -342,7 +360,7 @@ function Field({
             className="absolute inset-0 size-full"
           >
             <TunnelRock color={rockColor(run.passed)} />
-            <g transform={`translate(${-run.distance} 0)`}>
+            <g ref={hazardsRef} transform={`translate(${-run.distance} 0)`}>
               {hazards.map((hazard) => (
                 <TunnelHazard key={hazard.x} hazard={hazard} />
               ))}
