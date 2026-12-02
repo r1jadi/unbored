@@ -219,7 +219,8 @@ export function UnloopSlide({
       data-index={index}
       style={hue}
     >
-      <div className="unloop-frame relative flex w-full max-w-[460px] flex-col overflow-hidden bg-black md:rounded-[1.75rem]">
+      {/* ph-no-capture: session replay ignores the player, which changes every frame. */}
+      <div className="ph-no-capture unloop-frame relative flex w-full max-w-[460px] flex-col overflow-hidden bg-black md:rounded-[1.75rem]">
         {/* The picture. Far slides keep only the thumbnail. */}
         {near ? (
           <video

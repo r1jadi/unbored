@@ -266,7 +266,8 @@ export function PlaySurface({
 
   return (
     <RunLeaveContext.Provider value={leave}>
-      <div className="fixed inset-0 flex flex-col bg-background">
+      {/* ph-no-capture: session replay ignores the game, which changes every frame. */}
+      <div className="ph-no-capture fixed inset-0 flex flex-col bg-background">
         <header className="flex items-center gap-3 px-4 pt-[calc(0.75rem+var(--safe-top))] pb-3">
           <Button
             variant="glass"

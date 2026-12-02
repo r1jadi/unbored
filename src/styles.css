@@ -2351,6 +2351,18 @@ a.ranks-rung:hover {
   }
 }
 
+/* Inside the scrolling feeds, nothing blurs what is behind it. A backdrop blur is
+   recomputed on every frame its content moves under it, and a feed card carries
+   several (its buttons, its pills), so scrolling paid for all of them on every
+   frame — on phones, the most expensive thing on screen. The translucent fill
+   stays, so the look barely changes; the fixed bars outside the scroller keep
+   their blur. Unlayered, so it wins over the utilities. */
+[data-feed-scroller] *,
+[data-unloop-scroller] * {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
 /* ── Unloop ────────────────────────────────────────────────────────────────
    Short videos, as loops. Its own marks, on the same tokens: the wordmark's
    "oo" is two linked rings that turn while a loop plays; a ring around the loop

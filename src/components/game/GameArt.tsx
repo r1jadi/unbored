@@ -114,7 +114,8 @@ export function GameStage({
     <div
       ref={rootRef}
       className={cn(
-        "relative flex items-center justify-center overflow-hidden bg-surface [container-type:size]",
+        // ph-no-capture: session replay ignores the animated preview.
+        "ph-no-capture relative flex items-center justify-center overflow-hidden bg-surface [container-type:size]",
         className,
       )}
       aria-hidden

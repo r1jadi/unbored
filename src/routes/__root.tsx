@@ -16,6 +16,7 @@ import appCss from "../styles.css?url";
 import { rootSeo, SITE_NAME } from "../lib/seo";
 import { useDocumentTitle } from "@/lib/document-title";
 import { AppShell } from "@/components/layout/AppShell";
+import { FrameMeter } from "@/components/dev/FrameMeter";
 import { SafeAreaDiagnostics } from "@/components/dev/SafeAreaDiagnostics";
 import { Toaster } from "@/components/ui/sonner";
 import { GuestRunClaimer } from "@/components/game/GuestRunClaimer";
@@ -351,6 +352,7 @@ function RootComponent() {
       <GuestRunClaimer />
       {/* Dev-only safe-area/PWA probe (dead-code-eliminated in production). */}
       {import.meta.env.DEV ? <SafeAreaDiagnostics /> : null}
+      <FrameMeter />
       {/* The page draws under the status bar (`viewport-fit=cover`), so the
           toasts sit below the safe area — otherwise they hide behind the notch. */}
       <Toaster

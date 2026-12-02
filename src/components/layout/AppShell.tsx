@@ -212,7 +212,8 @@ export function AppShell({ children }: { children: ReactNode }) {
           thread && "hidden",
           // Solid outside the feed: a translucent bar over a page of text lets the
           // text show through behind the labels and reads as a rendering bug.
-          feed ? "bg-background/80 backdrop-blur-xl" : "border-t border-border bg-background",
+          // No blur: it would be recomputed every frame the feed scrolls under it.
+          feed ? "bg-background/92" : "border-t border-border bg-background",
         )}
       >
         <ul className="mx-auto grid h-16 max-w-md grid-cols-6">
