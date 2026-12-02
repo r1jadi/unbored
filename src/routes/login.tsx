@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Eye, EyeOff } from "lucide-react";
 import { useState, type FormEvent } from "react";
-import * as z from "zod";
+import { stringParams } from "@/lib/search-params";
 import { AuthLayout, Field, SocialButtons } from "@/components/auth/AuthLayout";
 import { Button } from "@/components/ui/button";
 import { ApiError } from "@/lib/api/client";
@@ -10,13 +10,10 @@ import { seo } from "@/lib/seo";
 
 import { sanitizeNext } from "@/lib/auth/next";
 import { t } from "@/lib/settings/language";
-const searchSchema = z.object({
-  email: z.string().optional(),
-  redirect: z.string().optional(),
-});
+const SEARCH_KEYS = ["email", "redirect"] as const;
 
 export const Route = createFileRoute("/login")({
-  validateSearch: (search) => searchSchema.parse(search),
+  validateSearch: (search: Record<string, unknown>) => stringParams(search, SEARCH_KEYS),
   head: () => seo(t("Log in"), t("Log in to Unbored to keep your scores and streaks.")),
   component: Login,
 });

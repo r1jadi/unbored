@@ -338,21 +338,39 @@ import {
 
 import { currentLanguage, t } from "@/lib/settings/language";
 import type { PlayMode } from "@/lib/games/unlimited";
+import {
+  DEFAULT_BOARD_SIZE,
+  fetchLeaderboard,
+  leaderboardQuery,
+  playErrorMessage,
+  useLeaderboard,
+  type BoardPeriod,
+  type BoardScope,
+  type Leaderboard,
+  type LeaderboardState,
+} from "@/lib/games/leaderboard-query";
+
+// The board lives in its own small module; these keep every existing import working.
+export {
+  DEFAULT_BOARD_SIZE,
+  fetchLeaderboard,
+  leaderboardQuery,
+  playErrorMessage,
+  useLeaderboard,
+  type LeaderboardState,
+  type BoardPeriod,
+  type BoardScope,
+  type Leaderboard,
+};
+export type { LeaderboardEntry, Standing } from "@/lib/games/leaderboard-query";
 /** Routes implemented by `services/game-sessions` and the catalogue's boards. */
 const Routes = {
   sessions: "/sessions",
   complete: (sessionId: string) => `/sessions/${encodeURIComponent(sessionId)}/complete`,
-  board: (slug: string) => `/games/${encodeURIComponent(slug)}/leaderboard`,
 } as const;
 
 /** Who is playing. Recorded with the session; never used to identify the caller. */
 const CLIENT = "web/1.0";
-
-/** The contract's board paging and windows. */
-export const DEFAULT_BOARD_SIZE = 20;
-export type BoardScope = "global" | "friends";
-/** `week` is the last seven days; `this-week` the calendar week from Monday 00:00 UTC. */
-export type BoardPeriod = "all" | "day" | "week" | "this-week";
 
 /** An issued run, as `POST /sessions` answers with it. */
 export type PlaySession = {
@@ -396,33 +414,6 @@ export type RunResult = {
   offline?: boolean;
   /** An Unlimited round: practice, as an offline run is. */
   unlimited?: boolean;
-};
-
-/** One row of a board. The caller's own row is returned separately, as `me`. */
-export type LeaderboardEntry = {
-  rank: number;
-  username: string;
-  score: number;
-  achievedAt: string | null;
-  plays: number;
-};
-
-/** The caller's own place on the board they asked for. */
-export type Standing = {
-  rank: number;
-  score: number;
-  achievedAt: string | null;
-  plays: number;
-};
-
-export type Leaderboard = {
-  gameSlug: string;
-  scope: BoardScope;
-  period: BoardPeriod;
-  entries: LeaderboardEntry[];
-  hasMore: boolean;
-  /** Null for an anonymous caller, and for one with no scored run in the window. */
-  me: Standing | null;
 };
 
 /** The submitted run: what the server replays. */
@@ -598,43 +589,6 @@ function postCompletion(
     // gateway is safe to send again without asking the player.
     retryable: true,
   });
-}
-
-/**
- * Reads one game's persisted ranking.
- *
- * The period is turned into the same window the server would compute; the board is
- * public, and a token only adds the caller's own standing to the same response.
- */
-export function fetchLeaderboard(
-  gameSlug: string,
-  query: { scope?: BoardScope; period?: BoardPeriod; limit?: number; offset?: number } = {},
-  options: RequestOptions = {},
-): Promise<Leaderboard> {
-  const token = getAccessToken();
-  return apiFetch<Leaderboard>(Routes.board(gameSlug), {
-    query: {
-      scope: query.scope,
-      period: query.period,
-      limit: query.limit,
-      offset: query.offset,
-      // "This week" starts at Monday midnight on this device's clock.
-      timeZone: query.period === "this-week" ? deviceTimeZone() : undefined,
-    },
-    token,
-    signal: options.signal,
-  });
-}
-
-/**
- * The message to show a person when a session or board call fails.
- *
- * The API writes messages that are safe to display — "That run expired before it
- * was submitted. Start a new one." — so they are passed through. Anything else is a
- * transport failure or a bug and gets a generic sentence rather than a detail.
- */
-export function playErrorMessage(error: unknown): string {
-  return error instanceof ApiError ? error.message : t("Something went wrong. Please try again.");
 }
 
 function asApiError(error: unknown): ApiError {
@@ -7696,52 +7650,3 @@ export function useSevenSecondRun(gameSlug: string): SevenSecondRunControls {
 }
 
 // ── Boards ──────────────────────────────────────────────────────────────────
-
-export type LeaderboardState =
-  | { status: "loading" }
-  | { status: "ready"; board: Leaderboard }
-  | { status: "error"; error: ApiError };
-
-/**
- * Reads one game's board.
- *
- * A board with no scores is `ready` and empty — an answer, not an error — and the
- * screen renders its empty state from that. There is no cached board to fall back
- * to, so a failed read is reported as a failure.
- */
-export function useLeaderboard(
-  gameSlug: string,
-  query: { scope?: BoardScope; period?: BoardPeriod; limit?: number } = {},
-): LeaderboardState & { retry: () => void } {
-  const board = useQuery(
-    {
-      ...leaderboardQuery(gameSlug, query),
-      // No slug, no board: a caller that has nothing to show yet asks for nothing.
-      enabled: gameSlug !== "",
-    },
-    getQueryClient(),
-  );
-  const { refetch } = board;
-  const retry = useCallback(() => void refetch(), [refetch]);
-
-  if (board.data !== undefined) return { status: "ready", board: board.data, retry };
-  if (board.isError) return { status: "error", error: asApiError(board.error), retry };
-  return { status: "loading", retry };
-}
-
-/** One game's board, for `useLeaderboard` and for a route that prefetches it. */
-export function leaderboardQuery(
-  gameSlug: string,
-  query: { scope?: BoardScope; period?: BoardPeriod; limit?: number } = {},
-) {
-  const scope = query.scope ?? "global";
-  const period = query.period ?? "all";
-  const limit = query.limit ?? DEFAULT_BOARD_SIZE;
-  return queryOptions({
-    // The response carries the caller's own standing, so the viewer is part of the key.
-    queryKey: ["leaderboard", gameSlug, scope, period, limit, getSessionUserId() ?? null] as const,
-    queryFn: ({ signal }) => fetchLeaderboard(gameSlug, { scope, period, limit }, { signal }),
-    // A score just recorded should show up on the next visit, not a minute later.
-    staleTime: 10_000,
-  });
-}

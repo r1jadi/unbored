@@ -16,57 +16,74 @@
  * capturing the moment they withdraw it.
  */
 
-import posthog from "posthog-js";
+import type { PostHog } from "posthog-js";
 
 import { publicConfig } from "./config";
 import { getConsent } from "./consent";
 
 const { key, host } = publicConfig.posthog;
 
-let initialized = false;
+/**
+ * The library itself is loaded only once a visitor has accepted analytics. It is
+ * almost half of what every page would otherwise download, and a visitor who picks
+ * "Essentials only" never needs it. Calls made while it loads wait for it, in order.
+ */
+let client: Promise<PostHog | null> | null = null;
+
+function withClient(run: (posthog: PostHog) => void): void {
+  void client?.then((posthog) => {
+    if (posthog) run(posthog);
+  });
+}
 
 export function isAnalyticsEnabled(): boolean {
   return key !== "" && typeof window !== "undefined" && import.meta.env?.MODE !== "test";
 }
 
 export function initAnalytics(): void {
-  if (initialized || !isAnalyticsEnabled() || !getConsent()?.analytics) return;
-  initialized = true;
-  posthog.init(key, {
-    api_host: host,
-    defaults: "2026-08-30",
-    person_profiles: "identified_only",
-    // Inputs can hold passwords, emails and usernames; recordings never see them.
-    session_recording: { maskAllInputs: true },
-  });
+  if (client || !isAnalyticsEnabled() || !getConsent()?.analytics) return;
+  client = import("posthog-js").then(
+    ({ default: posthog }) => {
+      posthog.init(key, {
+        api_host: host,
+        defaults: "2026-08-30",
+        person_profiles: "identified_only",
+        // Inputs can hold passwords, emails and usernames; recordings never see them.
+        session_recording: { maskAllInputs: true },
+      });
+      return posthog;
+    },
+    // A blocked or failed download leaves analytics off; nothing else depends on it.
+    () => null,
+  );
 }
 
 /** Follows a change of mind: starts analytics on consent, stops it on withdrawal. */
 export function applyAnalyticsConsent(allowed: boolean): void {
   if (allowed) {
-    if (initialized) posthog.opt_in_capturing();
+    if (client) withClient((posthog) => posthog.opt_in_capturing());
     else initAnalytics();
     return;
   }
-  if (!initialized) return;
-  posthog.opt_out_capturing();
-  posthog.reset();
+  withClient((posthog) => {
+    posthog.opt_out_capturing();
+    posthog.reset();
+  });
 }
 
 /** Ties subsequent events to an account. Call with the user id, never an email. */
 export function identifyUser(userId: string, properties?: Record<string, unknown>): void {
-  if (!initialized) return;
-  if (posthog.get_distinct_id() === userId) return;
-  posthog.identify(userId, properties);
+  withClient((posthog) => {
+    if (posthog.get_distinct_id() === userId) return;
+    posthog.identify(userId, properties);
+  });
 }
 
 /** Starts a fresh anonymous identity, e.g. after sign-out. */
 export function resetAnalytics(): void {
-  if (!initialized) return;
-  posthog.reset();
+  withClient((posthog) => posthog.reset());
 }
 
 export function track(event: string, properties?: Record<string, unknown>): void {
-  if (!initialized) return;
-  posthog.capture(event, properties);
+  withClient((posthog) => posthog.capture(event, properties));
 }

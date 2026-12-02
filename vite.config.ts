@@ -92,6 +92,15 @@ export default defineConfig(({ command, mode }) => {
     define,
     server: { host: "::", port: 8080 },
     css: { transformer: "lightningcss" },
+    build: {
+      rolldownOptions: {
+        output: {
+          codeSplitting: {
+            groups: [{ name: "icons", test: /node_modules[\\/]lucide-react[\\/]/ }],
+          },
+        },
+      },
+    },
     resolve: {
       alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
       dedupe: [

@@ -10,11 +10,9 @@ import {
   Share2,
   Trophy,
 } from "lucide-react";
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { toast } from "sonner";
-import { HowToPlaySheet } from "./HowToPlaySheet";
 import { GamePreview } from "./previews/GamePreview";
-import { CommentsSheet, ShareSheet } from "@/components/social/Sheets";
 import { Button } from "@/components/ui/button";
 import { ApiError } from "@/lib/api/client";
 import { fmt } from "@/lib/format";
@@ -23,6 +21,24 @@ import { useGameEngagement } from "@/lib/social/engagement";
 import { cn } from "@/lib/utils";
 
 import { t } from "@/lib/settings/language";
+// The sheets open on a tap, so they load on the first one rather than with the feed.
+const HowToPlaySheet = lazy(() =>
+  import("./HowToPlaySheet").then((m) => ({ default: m.HowToPlaySheet })),
+);
+const CommentsSheet = lazy(() =>
+  import("@/components/social/Sheets").then((m) => ({ default: m.CommentsSheet })),
+);
+const ShareSheet = lazy(() =>
+  import("@/components/social/Sheets").then((m) => ({ default: m.ShareSheet })),
+);
+
+/** True from the first time `open` is true: a sheet stays mounted to animate closed. */
+function useOpenedOnce(open: boolean): boolean {
+  const [opened, setOpened] = useState(open);
+  if (open && !opened) setOpened(true);
+  return opened;
+}
+
 /**
  * One item in the swipeable feed.
  *
@@ -101,6 +117,9 @@ export function FeedItem({ game }: { game: Game }) {
   // Where the visitor is now — the feed they were scrolling, with its query.
   const here = useRouterState({ select: (s) => s.location.href });
   const engagement = useGameEngagement(game.slug);
+  const howToLoaded = useOpenedOnce(howTo);
+  const commentsLoaded = useOpenedOnce(comments);
+  const shareLoaded = useOpenedOnce(share);
 
   const category = categoryName(game);
 
@@ -216,20 +235,26 @@ export function FeedItem({ game }: { game: Game }) {
         <Action icon={Share2} label={t("Share")} onClick={() => setShare(true)} />
       </div>
 
-      <HowToPlaySheet open={howTo} onOpenChange={setHowTo} game={game} />
-      <CommentsSheet
-        open={comments}
-        onOpenChange={setComments}
-        gameId={engagement.gameId}
-        gameSlug={game.slug}
-        count={engagement.commentCount}
-      />
-      <ShareSheet
-        open={share}
-        onOpenChange={setShare}
-        title={game.title}
-        path={`/games/${game.slug}`}
-      />
+      <Suspense fallback={null}>
+        {howToLoaded && <HowToPlaySheet open={howTo} onOpenChange={setHowTo} game={game} />}
+        {commentsLoaded && (
+          <CommentsSheet
+            open={comments}
+            onOpenChange={setComments}
+            gameId={engagement.gameId}
+            gameSlug={game.slug}
+            count={engagement.commentCount}
+          />
+        )}
+        {shareLoaded && (
+          <ShareSheet
+            open={share}
+            onOpenChange={setShare}
+            title={game.title}
+            path={`/games/${game.slug}`}
+          />
+        )}
+      </Suspense>
     </article>
   );
 }

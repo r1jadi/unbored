@@ -21,6 +21,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { GuestRunClaimer } from "@/components/game/GuestRunClaimer";
 import { useTwoFactorRequired } from "@/lib/auth/security";
 import { initializeSession, SESSION_BOOT_SCRIPT, useAuth } from "@/lib/auth/session";
+import { feedBootScript } from "@/lib/games/catalog";
 import { applyAnalyticsConsent, identifyUser, resetAnalytics } from "@/lib/analytics";
 import { useConsent } from "@/lib/consent";
 import { ADSENSE_CLIENT, adsAllowedOn, loadAdSense } from "@/lib/ads";
@@ -213,6 +214,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         { children: ACCESSIBILITY_BOOT_SCRIPT },
         { children: NEW_YEAR_BOOT_SCRIPT },
         { children: SESSION_BOOT_SCRIPT },
+        // Starts the feed's first page while the app's code downloads.
+        { children: feedBootScript() },
         ...(page.scripts ?? []),
         // Google AdSense is loaded after hydration: see src/lib/ads.ts.
       ],

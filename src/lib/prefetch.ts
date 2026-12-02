@@ -7,7 +7,7 @@ import {
   gamesQuery,
   MAX_PAGE_SIZE,
 } from "@/lib/games/catalog";
-import { leaderboardQuery } from "@/lib/games/sessions";
+import { leaderboardQuery } from "@/lib/games/leaderboard-query";
 import { isBrowser } from "@/lib/query";
 
 /**

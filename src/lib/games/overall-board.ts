@@ -4,7 +4,7 @@ import { useCallback } from "react";
 import { ApiError, apiFetch } from "@/lib/api/client";
 import { getAccessToken, getSessionUserId } from "@/lib/auth/session";
 import { getQueryClient } from "@/lib/query";
-import { DEFAULT_BOARD_SIZE, type BoardPeriod } from "@/lib/games/sessions";
+import { DEFAULT_BOARD_SIZE, type BoardPeriod } from "@/lib/games/leaderboard-query";
 import { deviceTimeZone } from "@/lib/time-zone";
 
 import { t } from "@/lib/settings/language";

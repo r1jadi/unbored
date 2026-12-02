@@ -12,7 +12,7 @@ import {
   useLeaderboard,
   type BoardPeriod,
   type BoardScope,
-} from "@/lib/games/sessions";
+} from "@/lib/games/leaderboard-query";
 import { useOverallBoard } from "@/lib/games/overall-board";
 import { cn } from "@/lib/utils";
 import { points } from "@/lib/format";

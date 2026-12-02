@@ -7,7 +7,7 @@ import { ScrollStrip } from "./ScrollStrip";
 import { Page } from "@/components/common";
 import { useDocumentTitle } from "@/lib/document-title";
 import { MAX_PAGE_SIZE, useGames } from "@/lib/games/catalog";
-import type { BoardPeriod, BoardScope } from "@/lib/games/sessions";
+import type { BoardPeriod, BoardScope } from "@/lib/games/leaderboard-query";
 import { cn } from "@/lib/utils";
 
 import { t } from "@/lib/settings/language";

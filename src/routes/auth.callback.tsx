@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import * as z from "zod";
+import { stringParams } from "@/lib/search-params";
 import { AuthLayout } from "@/components/auth/AuthLayout";
 import { Button } from "@/components/ui/button";
 import {
@@ -13,17 +13,10 @@ import { seo } from "@/lib/seo";
 
 import { sanitizeNext } from "@/lib/auth/next";
 import { t } from "@/lib/settings/language";
-const searchSchema = z.object({
-  code: z.string().optional(),
-  token_hash: z.string().optional(),
-  type: z.string().optional(),
-  error: z.string().optional(),
-  error_description: z.string().optional(),
-  next: z.string().optional(),
-});
+const SEARCH_KEYS = ["code", "token_hash", "type", "error", "error_description", "next"] as const;
 
 export const Route = createFileRoute("/auth/callback")({
-  validateSearch: (search) => searchSchema.parse(search),
+  validateSearch: (search: Record<string, unknown>) => stringParams(search, SEARCH_KEYS),
   head: () => seo(t("Confirming"), t("Finishing email confirmation.")),
   component: Callback,
 });

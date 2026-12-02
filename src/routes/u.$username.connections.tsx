@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Lock, Users } from "lucide-react";
 import { useEffect, useState } from "react";
-import * as z from "zod";
+import { oneOf } from "@/lib/search-params";
 import {
   EmptyState,
   ErrorState,
@@ -28,7 +28,10 @@ import { t, msg } from "@/lib/settings/language";
 const TAB_LABELS = { followers: msg("Followers"), following: msg("Following") };
 
 export const Route = createFileRoute("/u/$username/connections")({
-  validateSearch: z.object({ tab: z.enum(["followers", "following"]).optional() }),
+  validateSearch: (search: Record<string, unknown>) => {
+    const tab = oneOf(search["tab"], ["followers", "following"] as const);
+    return tab ? { tab } : {};
+  },
   head: ({ params }) => ({
     meta: [
       { title: t("@{username} connections — Unbored", { username: params.username }) },

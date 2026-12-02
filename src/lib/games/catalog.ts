@@ -251,17 +251,83 @@ type LocalizableGame = {
 };
 
 /** Reads a page of published games. Public: no token. */
+// ── The feed's first page, started before the app's code arrives ────────────
+//
+// For You and Explore both open on the first page of the whole catalogue. The
+// page's <head> starts that request (FEED_BOOT_SCRIPT) the moment the HTML is
+// parsed, while the JavaScript is still downloading, and the first read here
+// takes the answer instead of asking again. The list is public and the same for
+// everyone, so no token is involved. Anything unexpected falls back to a normal
+// request: the early start can only make the page faster, never different.
+
+const EARLY_FEED = "__unboredFeed";
+const EARLY_FEED_PATHS = ["/", "/explore"];
+
+/**
+ * The inline script for the page head. Runs only on the screens that read the feed,
+ * and only once: the router runs head scripts again when it mounts, and a second
+ * run would replace the early request with a late one.
+ */
+export function feedBootScript(): string {
+  const base = JSON.stringify(publicConfig.apiBaseUrl);
+  const paths = JSON.stringify(EARLY_FEED_PATHS);
+  return `(function(){try{if(window.${EARLY_FEED}||${paths}.indexOf(location.pathname)<0)return;var u=new URL(${base}+"${Routes.games}?limit=${MAX_PAGE_SIZE}&sort=latest",location.origin);var p=fetch(u,{headers:{Accept:"application/json"},credentials:"omit"}).then(function(r){if(!r.ok)throw r.status;return r.json()});p.catch(function(){});window.${EARLY_FEED}={at:Date.now(),p:p}}catch(e){}})()`;
+}
+
+function isGameList(value: unknown): value is GameList {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    Array.isArray((value as { items?: unknown }).items)
+  );
+}
+
+/**
+ * The head's early answer, for the catalogue's first page only. Shared by every
+ * read of that page in the first minute (the feed, and the offline copy the
+ * service worker refreshes); after that, reads go to the network again.
+ */
+function takeEarlyFeed(query: GameQuery): Promise<GameList> | null {
+  if (typeof window === "undefined") return null;
+  if (
+    query.cursor ||
+    query.category ||
+    query.q ||
+    (query.sort ?? "latest") !== "latest" ||
+    query.limit !== MAX_PAGE_SIZE
+  ) {
+    return null;
+  }
+  const holder = window as unknown as Record<
+    string,
+    { at: number; p: Promise<unknown> } | undefined
+  >;
+  const early = holder[EARLY_FEED];
+  if (!early) return null;
+  if (Date.now() - early.at > 60_000) {
+    holder[EARLY_FEED] = undefined;
+    return null;
+  }
+  return early.p.then((body) => {
+    if (!isGameList(body)) throw new Error("unexpected feed body");
+    return body;
+  });
+}
+
 export function fetchGames(query: GameQuery = {}, options: RequestOptions = {}): Promise<GameList> {
-  return apiFetch<GameList>(Routes.games, {
-    query: {
-      limit: query.limit,
-      cursor: query.cursor,
-      category: query.category,
-      q: query.q,
-      sort: query.sort,
-    },
-    signal: options.signal,
-  })
+  const request = () =>
+    apiFetch<GameList>(Routes.games, {
+      query: {
+        limit: query.limit,
+        cursor: query.cursor,
+        category: query.category,
+        q: query.q,
+        sort: query.sort,
+      },
+      signal: options.signal,
+    });
+  const early = takeEarlyFeed(query);
+  return (early ? early.catch(request) : request())
     .then(
       (list) => {
         rememberGames(query, list);

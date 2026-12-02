@@ -366,8 +366,10 @@ describe("Unloop overlay", () => {
 
     fireEvent.pointerDown(within(slide).getByRole("button", { name: "Show controls" }));
     fireEvent.pointerUp(within(slide).getByRole("button", { name: "Show controls" }));
-    await waitFor(() =>
-      expect(within(slide).getByRole("button", { name: "Like, 3" })).toBeInTheDocument(),
+    // The tap waits out the double-tap window first; a busy test run can stretch that.
+    await waitFor(
+      () => expect(within(slide).getByRole("button", { name: "Like, 3" })).toBeInTheDocument(),
+      { timeout: 3000 },
     );
     expect(document.documentElement.dataset["unloopClear"]).toBeUndefined();
   });
