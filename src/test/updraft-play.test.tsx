@@ -206,6 +206,20 @@ describe("Flutter", () => {
     expect(screen.getByText("#3")).toBeInTheDocument();
   });
 
+  it("stops its clock when the run ends, so the next run is not flown for the player", async () => {
+    mockPlayback();
+    await renderRuntime();
+    const field = await startRun();
+
+    fireEvent.pointerDown(field);
+    await runFrames(200);
+    expect(await screen.findByText("You hit the wall")).toBeInTheDocument();
+
+    // No frame is left asking for more ticks: one that was would advance the
+    // next run before its first flap, dropping the glider to the ground.
+    expect(frames.size).toBe(0);
+  });
+
   it("does not record two flaps on one tick", async () => {
     const spy = mockPlayback();
     await renderRuntime();

@@ -218,7 +218,13 @@ function Field({
     if (!started || !accepting || !moving) return;
     let last = performance.now();
     let owed = 0;
+    // The tick that ends the run renders inside `flushSync`, and that render can
+    // run this effect's cleanup before the tick returns: cancelling the frame
+    // already running, not the one the tick is about to ask for. Without this
+    // flag that next frame outlives the run and keeps advancing the *next* one.
+    let stopped = false;
     let frame = requestAnimationFrame(function tick(now) {
+      if (stopped) return;
       owed = Math.min(owed + now - last, MAX_TICKS_PER_FRAME * FLIPSIDE_TICK_MS);
       last = now;
       const ticks = Math.floor(owed / FLIPSIDE_TICK_MS);
@@ -226,11 +232,15 @@ function Field({
         owed -= ticks * FLIPSIDE_TICK_MS;
         // Rendered now, in this frame, so the scroll below starts from the new run.
         flushSync(() => onAdvance(ticks));
+        if (stopped) return;
       }
       scroll(owed / FLIPSIDE_TICK_MS);
       frame = requestAnimationFrame(tick);
     });
-    return () => cancelAnimationFrame(frame);
+    return () => {
+      stopped = true;
+      cancelAnimationFrame(frame);
+    };
   }, [started, accepting, moving, onAdvance, scroll]);
 
   const flip = useCallback(() => {
